@@ -1,0 +1,16 @@
+{
+    "sources": {
+        "FRA": {   
+            "market": "FRA",
+            "currency": "EUR",
+            "source": "Hermes_FRA",
+            "url": "https://www.hermes.com/fr/fr",
+            "categories": [
+                {"category": "BIJOUTERIEOR", "url": "https://www.hermes.com/fr/fr/category/bijouterie/bijoux-en-or/#|"},
+                {"category": "BIJOUTERIEARGENT", "url": "https://www.hermes.com/fr/fr/category/bijouterie/bijoux-en-argent/#|"},
+                {"category": "MENJEWELRY", "url": "https://www.hermes.com/fr/fr/category/homme/accessoires/accessoires-bijoux/#|"},
+                {"category": "WOMENJEWELRYALL", "url": "https://www.hermes.com/fr/fr/category/femme/accessoires-bijoux/toute-la-collection/#|"}
+            ]
+        }
+    }
+}

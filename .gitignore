@@ -1,0 +1,8 @@
+**/logs
+**/db
+hermes/config/zenrows
+hermes/config/token
+__pycache__
+venv
+postgresql-airflow
+**/exports
