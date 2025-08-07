@@ -1,3 +1,7 @@
+# Ignore Jupyter Notebook and DS_Store files
+*.ipynb
+**/.ipynb_checkpoints
+.DS_Store
 **/logs
 **/db
 hermes/config/zenrows
