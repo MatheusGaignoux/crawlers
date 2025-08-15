@@ -10,3 +10,5 @@ __pycache__
 venv
 postgresql-airflow
 **/exports
+postgresql-crawlers
+mongodb
