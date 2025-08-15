@@ -12,3 +12,4 @@ postgresql-airflow
 **/exports
 postgresql-crawlers
 mongodb
+.env
