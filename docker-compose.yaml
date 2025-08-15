@@ -31,7 +31,7 @@ services:
     command: airflow webserver
     depends_on:
         - airflow-init
-    restart: 
+    restart:
         on-failure
       
   airflow-scheduler:

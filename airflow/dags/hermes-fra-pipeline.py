@@ -1,62 +1,87 @@
-from airflow import DAG
-from airflow.operators.python import PythonOperator
-from datetime import datetime, timedelta
 import subprocess
 import logging
+from airflow import DAG
+from airflow.operators.python import PythonOperator
+from airflow.operators.dummy import DummyOperator
+from airflow.utils.dates import days_ago
+from airflow.utils.helpers import chain
+from datetime import datetime
 
-# Set up logging
-logger = logging.getLogger("airflow")
+# Setup logger
+logger = logging.getLogger(__name__)
 
-# Task 1: Run the catalog crawler script
-def run_catalog_crawler():
+# Paths
+PYTHON_EXECUTABLE = "python"
+CATALOG_SCRIPT = "/hermes/catalog-crawler.py"
+PRODUCTS_SCRIPT = "/hermes/products-crawler.py"
+
+# Function to run catalog crawler
+def run_catalog_crawler(market: str, category: str):
+    command = [
+        PYTHON_EXECUTABLE,
+        CATALOG_SCRIPT,
+        "--market", market,
+        "--category", category,
+    ]
+    subprocess.run(command, check=True)
+
+# Function to run products crawler
+def run_products_crawler(index: int = 0):
     try:
-        command = ["python", "/hermes/catalog-crawler.py", "--market", "FRA"]
+        command = [PYTHON_EXECUTABLE, PRODUCTS_SCRIPT]
         subprocess.run(command, check=True)
-        logger.info("catalog-crawler.py executed successfully.")
+        logger.info(f"[{index}] products-crawler.py executed successfully.")
     except subprocess.CalledProcessError as e:
-        logger.error(f"Error while running catalog-crawler.py: {e}")
+        logger.error(f"[{index}] Error while running products-crawler.py: {e}")
         raise
 
-# Task 2: Run the products crawler script
-def run_products_crawler():
-    try:
-        command = ["python", "/hermes/products-crawler.py"]
-        subprocess.run(command, check=True)
-        logger.info("products-crawler.py executed successfully.")
-    except subprocess.CalledProcessError as e:
-        logger.error(f"Error while running products-crawler.py: {e}")
-        raise
-
-# Default DAG arguments
+# DAG default args
 default_args = {
     "owner": "airflow",
     "depends_on_past": False,
-    "start_date": datetime(2025, 8, 1),
-    #"retries": 1,
-    #"retry_delay": timedelta(minutes=5),
+    "start_date": days_ago(1),
+    "email_on_failure": False,
+    "email_on_retry": False,
 }
 
 # Define the DAG
 with DAG(
-    dag_id="hermes_fra_pipeline",
+    dag_id="hermes_fra_full_crawler_pipeline",
     default_args=default_args,
-    schedule_interval=None,  # Run manually or set cron if needed
+    description="Run catalog and product crawlers in sequence, each in parallel",
+    schedule_interval=None,
     catchup=False,
-    tags=["hermes", "pipeline", "FRA"],
-    description="Runs Hermes FRA catalog crawler, then products crawler sequentially.",
+    tags=["hermes", "crawler", "catalog", "products", "FRA"]
 ) as dag:
 
-    # First task: catalog
-    run_catalog = PythonOperator(
-        task_id="run_catalog_crawler",
-        python_callable=run_catalog_crawler,
-    )
+    # Parallel catalog-crawler tasks
+    categories = ["BIJOUTERIEARGENT", "BIJOUTERIEOR", "MENJEWELRY", "WOMENJEWELRYALL"]
+    catalog_tasks = []
+    for category in categories:
+        task = PythonOperator(
+            task_id=f"run_catalog_crawler_{category.lower()}",
+            python_callable=run_catalog_crawler,
+            op_kwargs={"market": "FRA", "category": category},
+        )
+        catalog_tasks.append(task)
 
-    # Second task: products
-    run_products = PythonOperator(
-        task_id="run_products_crawler",
-        python_callable=run_products_crawler,
-    )
+    # Task dummy para conectar as duas partes
+    dummy_task = DummyOperator(task_id="catalog_to_product_transition")
 
-    # Set execution order
-    run_catalog >> run_products
+    # Parallel products-crawler tasks (15)
+    products_tasks = []
+    for i in range(15):
+        task = PythonOperator(
+            task_id=f"run_products_crawler_{i}",
+            python_callable=run_products_crawler,
+            op_kwargs={"index": i},
+        )
+        products_tasks.append(task)
+
+    # Conectando as tarefas:
+    # 1. Todas as tarefas do catalog-crawler -> dummy_task
+    for catalog_task in catalog_tasks:
+        catalog_task >> dummy_task
+    
+    # 2. Dummy Task -> todas as tarefas do products-crawler
+    dummy_task >> products_tasks
