@@ -7,6 +7,8 @@ services:
     volumes:
       - ./hermes:/hermes
       - ./airflow/dags:/airflow/dags
+    env_file:
+      - .env
     networks:
         - airflow-net
     depends_on:
@@ -22,6 +24,8 @@ services:
     volumes:
       - ./hermes:/hermes
       - ./airflow/dags:/airflow/dags
+    env_file:
+      - .env
     environment:
       - AIRFLOW__WEBSERVER__SHOW_TRIGGER_FORM_IF_NO_PARAMS=True
     ports:
@@ -42,6 +46,8 @@ services:
     volumes:
       - ./hermes:/hermes
       - ./airflow/dags:/airflow/dags
+    env_file:
+      - .env
     environment:
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
@@ -59,8 +65,8 @@ services:
     image: postgres:15
     container_name: postgresql-airflow
     environment:
-        - POSTGRES_USER=docker
-        - POSTGRES_PASSWORD=docker
+        - POSTGRES_USER=${POSTGRES_AIRFLOW_USER}
+        - POSTGRES_PASSWORD=${POSTGRES_AIRFLOW_PASSWORD}
         - POSTGRES_DB=airflow
     volumes:
         - ./postgresql-airflow/data:/var/lib/postgresql/data
@@ -68,6 +74,35 @@ services:
       - 15432:5432
     networks:
       - airflow-net
+
+  postgresql-crawlers:
+    image: postgres:15
+    container_name: postgresql-crawlers
+    environment:
+      - POSTGRES_USER=${CRAWLER_DB_USER}
+      - POSTGRES_PASSWORD=${CRAWLER_DB_PASSWORD}
+      - POSTGRES_DB=${CRAWLER_DB_NAME}
+    volumes:
+      - ./postgresql-crawlers/data:/var/lib/postgresql/data
+    ports:
+      - 25432:5432
+    networks:
+      - airflow-net
+    restart: on-failure
+
+  mongodb:
+    image: mongo:8.0.12
+    container_name: mongodb
+    ports:
+      - 27017:27017
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_ROOT_USER}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_ROOT_PASSWORD}
+    volumes:
+      - ./mongodb/data:/data/db
+    networks:
+      - airflow-net
+    restart: on-failure
 
 networks:
   airflow-net:
