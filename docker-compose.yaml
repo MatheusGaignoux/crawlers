@@ -84,6 +84,7 @@ services:
       - POSTGRES_DB=${CRAWLER_DB_NAME}
     volumes:
       - ./postgresql-crawlers/data:/var/lib/postgresql/data
+      - ./init/init-postgresql.sql:/docker-entrypoint-initdb.d/init-postgresql.sql
     ports:
       - 25432:5432
     networks:
