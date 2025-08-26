@@ -1,7 +1,7 @@
 CREATE TABLE  extract_list (
     id UUID PRIMARY KEY, 
-    sku TEXT UNIQUE NOT NULL,
-    skus TEXT[], 
+    sku TEXT NOT NULL,
+    -- skus TEXT[], 
     name TEXT NOT NULL, 
     url TEXT NOT NULL, 
     preview_url TEXT, 
@@ -19,8 +19,8 @@ CREATE TABLE  extract_list (
 
 CREATE TABLE  historical_extract_list (
     id UUID PRIMARY KEY, 
-    sku TEXT UNIQUE NOT NULL,
-    skus TEXT[], 
+    sku TEXT NOT NULL,
+    -- skus TEXT[], 
     name TEXT NOT NULL, 
     url TEXT NOT NULL, 
     preview_url TEXT, 

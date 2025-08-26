@@ -12,5 +12,9 @@ postgresql-airflow
 **/exports
 postgresql-crawlers
 mongodb
+minio
 .env
 Google Chrome.app
+logs
+token
+zenrows

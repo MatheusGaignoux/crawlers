@@ -1,0 +1,265 @@
+import sys
+import json
+
+sys.path.append("..")
+
+from itertools import zip_longest
+from urllib.parse import parse_qs
+from datetime import datetime
+from typing import Dict
+from src.extractor import fetch_raw_page
+
+
+def num_prod_en_catalog(soup):
+    """Get the number of products in the USA/ARE catalog."""
+    return int(
+        soup
+        .find("div", class_="search-results__toolbar-count col-6 col-md-6 font-family--serif")
+        .find("span")
+        .get_text(strip=True)
+        .split(" ")[0]
+        .replace(",", "")
+    )
+
+def num_prod_fra_catalog(soup):
+    """Get the number of products in the FRA catalog."""
+    return int(soup.find_all("span", class_="totalResultsCount")[0].text.strip())
+
+def get_number_of_products(url, market):
+    """Get the number of cartier products from the soup object."""
+    # Extract the number of items from the totalResultsCount span
+    # and calculate the number of iterations needed
+    soup = fetch_raw_page(url)
+    choices = {
+        "USA": num_prod_en_catalog,
+        "ARE": num_prod_en_catalog,
+        "FRA": num_prod_fra_catalog
+    }
+    n_items = choices.get(market, lambda x: 0)(soup)
+    iterations = n_items//24 # The number of products per page is 24
+    return iterations
+
+def get_raw_catalog_fra(soup):
+    items = soup.find_all("li", class_="search__product-item")
+    products_metadata = []
+    for item in enumerate(items, start=1):
+        products_metadata.append(item[1])
+
+    return products_metadata
+
+def get_raw_catalog_en(soup):
+    items = soup.find_all("div", class_="product-grid__item col-6 col-md-3")
+    img_pkgs = soup.find_all("div", class_="product-tile__media-container component-overlay component-overlay--center")
+    items = items[-24:]
+    img_pkgs = img_pkgs[-24:] if img_pkgs else []
+    items_pkg = (items, img_pkgs)
+    return items_pkg
+
+def get_raw_catalog(soup, market):
+    choices = {
+        "USA": get_raw_catalog_en,
+        "ARE": get_raw_catalog_en,
+        "FRA": get_raw_catalog_fra
+    }
+    return choices.get(market, lambda x: [])(soup)
+
+def transform_raw_catalog_fra(products_metadata, market_source, logger=None):
+    """Transform the raw catalog into a list of products with the required fields from FRA site version."""
+    product_list = []
+    for product_slot in products_metadata:
+        product = product_slot.find("product-slot").attrs
+        url = product["data-url"]
+        part_number = product["data-partnumber"]
+        name = json.loads(product["data-info"])["name"]
+        price = float(json.loads(product.get("data-price"))["fullPrice"])
+        try:
+            img_set = products_metadata.find_all("img")[0].get("data-srcset")
+            preview_url = img_set.split(",")[-1].strip().split(" ")[0]
+        except:
+            preview_url = product.get("data-image-template", "").replace("{width}", "960").replace("{view}", "img1")
+
+        extras = json.loads(product.get("data-ytos-track-product-data", "{}"))
+        extras["data-image-template"] = product.get("data-image-template", "")
+        extras["data-image-views"] = product.get("data-image-views", "")
+        # Use product_cod10 if available, otherwise fallback to product_cod8
+        sku = product["data-refnumber"] or extras["product_cod10"].upper() or extras["product_cod8"].upper()
+        # Remove the first two characters "CR" from the beginning of the sku string, if present
+        if sku.startswith("CR"):
+            sku = sku[2:]
+        extracted = False
+        logger.info(f"Processed product: {name} ({sku})")
+
+        product_list.append({
+            "sku": sku,
+            "name": name,
+            "url": url,
+            "previewUrl": preview_url,
+            "price": price,
+            "market": market_source.get("market"),
+            "currency": market_source.get("currency"),
+            "source": market_source.get("source"),
+            "extracted": extracted,
+            "extras": extras
+        })
+
+    return product_list
+
+def transform_raw_catalog_en(products_metadata, market_source, logger=None):
+    """Transform the raw catalog into a list of products with the required fields from EN site versions."""
+    product_list = []
+    base_url = "https://www.cartier.com"
+    skus_preview = {}
+    for img_product_slot in products_metadata[1]:
+        img_tag = img_product_slot.find("img") if img_product_slot else None
+        sku = img_product_slot.find("div", class_="product-tile__packshots").attrs.get("data-pid", "")
+        if img_tag and img_tag.has_attr("data-src"):
+            preview_url = img_tag.attrs.get("data-src", "").strip()
+        skus_preview[sku] = preview_url
+    for product_slot in products_metadata[0]:
+        product_dict = product_slot.find("div", class_="product-tile__body").find("a", class_="product-tile__anchor").attrs
+        name = product_slot.find("div", class_="product-tile__body").find("a", class_="product-tile__anchor").get_text(strip=True)
+        sku = product_dict.get("data-tracking-id", "").strip()
+        url = base_url + product_dict.get("href", "").strip()
+        price_tag = product_slot.find("span", class_="value")
+        if price_tag is not None and price_tag.has_attr("content"):
+            price = float(price_tag.attrs["content"])
+        else:
+            price = 0.0
+        preview_url = product_dict.get("data-preview", "").strip()
+        if not preview_url and sku in skus_preview:
+            preview_url = skus_preview[sku]
+        elif not preview_url:
+            preview_url = None 
+        extracted = False
+
+        logger.info(f"Processed product: {name} ({sku})")
+
+        product_list.append({
+            "sku": sku,
+            "name": name,
+            "url": url,
+            "previewUrl": preview_url,
+            "price": price,
+            "market": market_source.get("market"),
+            "currency": market_source.get("currency"),
+            "source": market_source.get("source"),
+            "extracted": extracted,
+            "extras": {}
+        })
+
+    return product_list
+
+def transform_raw_catalog(products_metadata, market_source, logger=None, market=None):
+    choices = {
+        "USA": transform_raw_catalog_en,
+        "ARE": transform_raw_catalog_en,
+        "FRA": transform_raw_catalog_fra
+    }
+    return choices.get(market, lambda x, y, z: [])(products_metadata, market_source, logger)
+
+def extract_cartier_product_content_fra(product_soup):
+    skus = []
+    try:
+        item_info = product_soup.find("item-info", class_="item-info availability-ready")
+        if item_info and item_info.has_attr("data-refnumber-skus"):
+            skus_data = item_info.attrs.get("data-refnumber-skus")
+            if skus_data:
+                skus = list(json.loads(skus_data).values())
+    except Exception:
+        pass
+    description = ""
+    try:
+        script_tag = product_soup.find('script', type='application/ld+json')
+        application_content = json.loads(script_tag.string.strip())[0]
+        description = application_content.get("description", "").replace("#", "").replace("\xa0", "")
+    except Exception:
+        pass
+    return {
+        "skus": skus, 
+        "description": description
+    }
+
+def extract_cartier_product_content_en(product_soup):
+    skus = []
+    select_tag = product_soup.find("select")
+    if select_tag:
+        sku_tags = select_tag.find_all("option")
+        if sku_tags:
+            for tag in sku_tags[1:]:
+                skus.append(parse_qs(tag.attrs["value"])["pid"][0])
+
+    description = ""
+    try:
+        description = product_soup.find("span", class_="pdp-main__description-full").find("span").text.strip()
+    except Exception:
+        pass
+
+    categories = []
+    categories_tag = product_soup.find_all("a", class_="breadcrumbs__anchor link--secondary") 
+    if categories_tag:
+        for cat in categories_tag[1:]:
+            categories.append(cat.attrs["title"]) 
+
+    preview_url = None
+    img_tag = product_soup.find("img", class_="product-gallery__img component-overlay component-overlay--center object-fit--contain full-stretch-image")
+    if img_tag and img_tag.has_attr("src"):
+        preview_url = img_tag.attrs.get("src")
+    return {
+        "skus": skus, 
+        "description": description,
+        "categories": categories,
+        "product_page_preview_url": preview_url 
+    }
+
+def extract_cartier_product_content(product_soup, market):
+    choices = {
+        "USA": extract_cartier_product_content_en,
+        "ARE": extract_cartier_product_content_en,
+        "FRA": extract_cartier_product_content_fra
+    }
+    return choices.get(market, lambda x: {"skus": [], "description": ""})(product_soup)
+
+def prepare_cartier_product_info(product: Dict) -> Dict:
+    extras = product.get("extras", {})
+    if product.get("market") == "FRA":
+        categories = [cat for cat in [extras.get("product_eng_micro"), extras.get("product_eng_category"), extras.get("product_eng_collection")] if cat is not None]
+    elif product.get("market") in ("USA", "ARE"):
+        categories = product.get("categories", [])
+    product["categories"] = categories
+    product["color"] = extras.get("product_eng_color", "")
+    product["material"] = extras.get("product_eng_jewelmaterial", "")
+
+    product_details_keys = [
+        "description",
+        "color",
+        "material",
+    ]
+
+    product_details = [
+        {"key": key, "value": product.get(key)} 
+        for key in product_details_keys
+    ]
+
+    # Guarantee product["sku"] is the first element in skus
+    skus = [product["sku"]] + [s for s in product["skus"] if s != product["sku"]]
+    return {
+        "_id": product["id"],
+        "objectID": product["source"] + "_" + product["sku"],
+        "name": product["name"],
+        "skus": skus,
+        "source": product["source"],
+        "brandId": 495,  # Placeholder for brand ID
+        "market": product["market"],
+        "price": {
+            "original_price": product["price"],
+            "original_currency": product["currency"]
+        },
+        "categories": product["categories"],
+        "productDetails": product_details,
+        "url": product["url"],
+        "previewUrl": product.get("preview_url") or product.get("product_page_preview_url", ""),
+        "indexed_at": datetime.now().isoformat()
+    }
+
+if __name__ == "__main__":
+    pass

@@ -46,6 +46,7 @@ services:
     volumes:
       - ./hermes:/hermes
       - ./airflow/dags:/airflow/dags
+      - ./src:/src
     env_file:
       - .env
     environment:
@@ -93,17 +94,33 @@ services:
 
   mongodb:
     image: mongo:8.0.12
-    container_name: mongodb
+    container_name: mongodb.crawlers
     ports:
       - 27017:27017
     environment:
       - MONGO_INITDB_ROOT_USERNAME=${MONGO_ROOT_USER}
       - MONGO_INITDB_ROOT_PASSWORD=${MONGO_ROOT_PASSWORD}
+      - MONGO_INITDB_DATABASE=${MONGO_CRAWLERS_DB}
     volumes:
       - ./mongodb/data:/data/db
     networks:
       - airflow-net
     restart: on-failure
+
+  minio:
+    image: minio/minio:latest
+    container_name: minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
+    volumes:
+      - ./minio/data:/data
+    command: server /data --console-address ":9001"
+    networks:
+      - airflow-net
 
 networks:
   airflow-net:

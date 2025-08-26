@@ -1,0 +1,33 @@
+{
+    "sources": {
+        "cartier": {
+            "FRA": {
+                "market": "FRA",
+                "currency": "EUR",
+                "source": "Cartier_FRA",
+                "categories": {
+                    "JOAILLERIE": {"url": "https://www.cartier.com/fr-fr/joaillerie"},
+                    "HAUTE_JOAILLERIE": {"url": "https://www.cartier.com/fr-fr/haute-joaillerie"}
+                }
+            },
+            "USA": {
+                "market": "USA",
+                "currency": "USD",
+                "source": "Cartier_USA",
+                "categories": {
+                    "JEWELRY": {"url": "https://www.cartier.com/en-us/jewelry"},
+                    "HIGH_JEWELRY": {"url": "https://www.cartier.com/en-us/high-jewelry"}
+                }
+            },
+            "ARE": {
+                "market": "ARE",
+                "currency": "AED",
+                "source": "Cartier_ARE",
+                "categories": {
+                    "JEWELLERY": {"url": "https://www.cartier.com/en-ae/jewellery/collections"},
+                    "HIGH_JEWELLERY": {"url": "https://www.cartier.com/en-ae/high-jewellery/all-creations"}
+                }
+            }
+        }
+    }
+}
