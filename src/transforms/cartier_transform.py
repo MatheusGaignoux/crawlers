@@ -1,5 +1,7 @@
+import os
 import sys
 import json
+import random
 
 sys.path.append("..")
 
@@ -8,7 +10,7 @@ from urllib.parse import parse_qs
 from datetime import datetime
 from typing import Dict
 from src.extractor import fetch_raw_page
-
+from src.config import BASE_DIR
 
 def num_prod_en_catalog(soup):
     """Get the number of products in the USA/ARE catalog."""
@@ -25,6 +27,10 @@ def num_prod_fra_catalog(soup):
     """Get the number of products in the FRA catalog."""
     return int(soup.find_all("span", class_="totalResultsCount")[0].text.strip())
 
+def num_prod_jp_catalog(soup):
+    # return int(soup.find("span", class_="heading-count").get_text(strip=True))
+    return 1
+
 def get_number_of_products(url, market):
     """Get the number of cartier products from the soup object."""
     # Extract the number of items from the totalResultsCount span
@@ -33,11 +39,78 @@ def get_number_of_products(url, market):
     choices = {
         "USA": num_prod_en_catalog,
         "ARE": num_prod_en_catalog,
-        "FRA": num_prod_fra_catalog
+        "FRA": num_prod_fra_catalog,
+        "JPN": num_prod_jp_catalog
     }
     n_items = choices.get(market, lambda x: 0)(soup)
-    iterations = n_items//24 # The number of products per page is 24
-    return iterations
+    return n_items
+
+def get_num_of_iterations(total_products):
+    """
+    Calculate the number of pages needed to display all products,
+    assuming each page contains up to 24 products.
+    """
+    products_per_page = 24
+    # Use divisão inteira e arredondamento para cima para calcular o número de páginas
+    num_pages = (total_products + products_per_page - 1) // products_per_page
+    return num_pages
+
+def create_offsets_list(iterations, source, category):
+    """Create a JSON file with offsets in the format {1: false, 2: false, ...}."""
+    # Step 1: Create the dictionary
+    offsets = {i: False for i in range(1, iterations + 1)}
+    
+    # Step 2: Ensure the 'offsets' directory exists
+    path = os.path.join(BASE_DIR, "offsets")
+    os.makedirs(path, exist_ok=True)
+    
+    # Step 3: Save the dictionary as a JSON file
+    file_path = os.path.join(path, f"{source}_{category}.json")
+    with open(file_path, "w") as json_file:
+        json.dump(offsets, json_file, indent=4)
+
+def get_non_extracted_offsets(source, category):
+    """Read the JSON file and return a list of numbers with value False."""
+    if source == "JPN":
+        return [1]
+    path = os.path.join(BASE_DIR, "offsets")
+    file_path = os.path.join(path, f"{source}_{category}.json")
+    
+    # Step 1: Check if the file exists
+    if not os.path.exists(file_path):
+        raise FileNotFoundError(f"The file {file_path} does not exist.")
+    
+    # Step 2: Load the JSON data
+    with open(file_path, "r") as json_file:
+        offsets = json.load(json_file)
+    
+    # Step 3: Filter and return the keys with value False
+    non_extracted = [key for key, value in offsets.items() if not value]
+    random.shuffle(non_extracted)
+    return non_extracted
+
+def update_offset_as_extracted(source, category, offset):
+    """Update the JSON file to set the value of the given offset to True."""
+    path = os.path.join(BASE_DIR, "offsets")
+    file_path = os.path.join(path, f"{source}_{category}.json")
+    
+    # Step 1: Check if the file exists
+    if not os.path.exists(file_path):
+        raise FileNotFoundError(f"The file {file_path} does not exist.")
+    
+    # Step 2: Load the JSON data
+    with open(file_path, "r") as json_file:
+        offsets = json.load(json_file)
+    
+    # Step 3: Update the specific offset to True
+    if str(offset) in offsets:
+        offsets[str(offset)] = True
+    else:
+        raise KeyError(f"The offset {offset} does not exist in the file.")
+    
+    # Step 4: Save the updated dictionary back to the JSON file
+    with open(file_path, "w") as json_file:
+        json.dump(offsets, json_file, indent=4)
 
 def get_raw_catalog_fra(soup):
     items = soup.find_all("li", class_="search__product-item")
@@ -55,11 +128,18 @@ def get_raw_catalog_en(soup):
     items_pkg = (items, img_pkgs)
     return items_pkg
 
+def get_raw_catalog_jp(soup):
+    grid = soup.find("div", class_="row pl-list plp-row-list")
+    items = grid.find_all("div", class_="col-sm-3 col-xs-6 grid-item-parent plp-grid")
+    items_pkg = (items, [])
+    return items_pkg
+
 def get_raw_catalog(soup, market):
     choices = {
         "USA": get_raw_catalog_en,
         "ARE": get_raw_catalog_en,
-        "FRA": get_raw_catalog_fra
+        "FRA": get_raw_catalog_fra,
+        "JPN": get_raw_catalog_jp
     }
     return choices.get(market, lambda x: [])(soup)
 
@@ -112,6 +192,7 @@ def transform_raw_catalog_en(products_metadata, market_source, logger=None):
     for img_product_slot in products_metadata[1]:
         img_tag = img_product_slot.find("img") if img_product_slot else None
         sku = img_product_slot.find("div", class_="product-tile__packshots").attrs.get("data-pid", "")
+        preview_url = None
         if img_tag and img_tag.has_attr("data-src"):
             preview_url = img_tag.attrs.get("data-src", "").strip()
         skus_preview[sku] = preview_url
@@ -149,11 +230,42 @@ def transform_raw_catalog_en(products_metadata, market_source, logger=None):
 
     return product_list
 
+def transform_raw_catalog_jp(products_metadata, market_source, logger=None):
+    product_list = []
+    base_url = "https://www.cartier.jp"
+    for product_slot in products_metadata[0]:
+        product_dict = product_slot.find("a", class_="prod-link js-scrollga-enable").attrs
+        extras = json.loads(product_dict["data-ee-products"])[0]
+        url = base_url + product_dict["href"]
+        image_slot = product_slot.find("div", class_="image-block sqr-ratio") or product_slot.find("div", class_="image-block sqr-ratio image-with-bg")
+        preview_url = base_url + image_slot.find("div", {"data-media": "(min-width: 992px)"}).attrs["data-src"]
+        name = product_dict["data-ga-product-name"] or extras["name"]
+        sku = product_dict["data-ga-product-ref"] or extras["productRef"] or extras["id"]
+        price = float(extras["price"])
+        cateogories = extras["productCollection"].strip(), extras["productVertical"], extras["category"]
+        extras["categories"] = [c for c in cateogories if c]
+        extracted = False
+        product_list.append({
+            "sku": sku,
+            "name": name,
+            "url": url,
+            "previewUrl": preview_url,
+            "price": price,
+            "market": market_source.get("market"),
+            "currency": market_source.get("currency"),
+            "source": market_source.get("source"),
+            "extracted": extracted,
+            "extras": extras
+        })
+
+    return product_list
+
 def transform_raw_catalog(products_metadata, market_source, logger=None, market=None):
     choices = {
         "USA": transform_raw_catalog_en,
         "ARE": transform_raw_catalog_en,
-        "FRA": transform_raw_catalog_fra
+        "FRA": transform_raw_catalog_fra,
+        "JPN": transform_raw_catalog_jp
     }
     return choices.get(market, lambda x, y, z: [])(products_metadata, market_source, logger)
 
@@ -211,11 +323,26 @@ def extract_cartier_product_content_en(product_soup):
         "product_page_preview_url": preview_url 
     }
 
+def extract_cartier_product_content_jp(product_soup):
+    paragraphs = product_soup.find("div", class_="tabbed-content__content-column-wrapper").find_all("p", class_="paragraph")
+    description = " ".join(p.get_text(strip=True) for p in paragraphs)
+    try:
+        skus_slot = product_soup.find("span", class_="btn-select-wrapper").find_all("option")[1:]
+        skus = [opt.attrs["data-refid"] for opt in skus_slot]
+    except:
+        skus = []
+
+    return {
+        "skus": skus,
+        "description": description
+    }
+
 def extract_cartier_product_content(product_soup, market):
     choices = {
         "USA": extract_cartier_product_content_en,
         "ARE": extract_cartier_product_content_en,
-        "FRA": extract_cartier_product_content_fra
+        "FRA": extract_cartier_product_content_fra,
+        "JPN": extract_cartier_product_content_jp
     }
     return choices.get(market, lambda x: {"skus": [], "description": ""})(product_soup)
 
@@ -225,9 +352,11 @@ def prepare_cartier_product_info(product: Dict) -> Dict:
         categories = [cat for cat in [extras.get("product_eng_micro"), extras.get("product_eng_category"), extras.get("product_eng_collection")] if cat is not None]
     elif product.get("market") in ("USA", "ARE"):
         categories = product.get("categories", [])
+    elif product.get("market") == "JPN":
+        categories = extras.get("categories", [])
     product["categories"] = categories
-    product["color"] = extras.get("product_eng_color", "")
-    product["material"] = extras.get("product_eng_jewelmaterial", "")
+    product["color"] = extras.get("product_eng_color", "") or ""
+    product["material"] = extras.get("product_eng_jewelmaterial", "") or ""
 
     product_details_keys = [
         "description",

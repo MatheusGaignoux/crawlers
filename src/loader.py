@@ -93,7 +93,7 @@ def insert_into_extract_list(product_list: List[Dict], market_source: Dict) -> N
     cursor.close()
     conn.close()
 
-def get_non_extracted(source, limit: int = 100) -> List[Dict[str, str]]:
+def get_non_extracted(source, limit: int = 500) -> List[Dict[str, str]]:
     """Fetch a shuffled list of SKUs not yet extracted or in progress."""
 
     boolean_fields = [

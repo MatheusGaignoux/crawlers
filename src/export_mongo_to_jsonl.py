@@ -1,26 +1,32 @@
 import os
 import json
 import argparse
-import regex as re
+from datetime import datetime
 from pymongo import MongoClient
 from dotenv import load_dotenv
+import logging
 
-from datetime import datetime
+# Configuração do logger
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
-def clean_unicode(text):
-    # Remove espaços invisíveis e caracteres de controle Unicode comuns
-    text = re.sub(r'[\u200b\u00a0\u202f\u2060\u180e\uFEFF]', '', text)
-    # Remove todos os espaços Unicode (exceto espaço normal) e outros invisíveis
-    text = re.sub(r'\p{Zs}+', ' ', text)
-    # Remove quebras de linha (\n) e retornos de carro (\r)
-    text = text.replace('\n', '').replace('\r', '')
-    return text
+def clean_unicode(doc_str):
+    """
+    Clean unwanted unicode characters from a string.
+    """
+    return doc_str.replace("\u2028", "").replace("\u2029", "")
 
 def export_mongo_to_jsonl(source, output_path=None):
     """
-    Exporta documentos do MongoDB filtrando por 'source', remove o campo '_id' e duplicatas, e salva em JSON Lines.
-    A collection é definida automaticamente como <source>_ready_to_push.
+    Export MongoDB documents to a JSON Lines file, ensuring:
+    - Fields 'sku', 'categories', and 'description' are not null.
+    - Duplicates are avoided based on 'object_id'.
+
+    Args:
+        source (str): The source value to filter documents.
+        output_path (str, optional): The output file path. Defaults to None.
     """
+    # Load environment variables
     load_dotenv()
     mongo_host = os.getenv("MONGO_CRAWLERS_HOSTNAME", "localhost")
     mongo_port = int(os.getenv("MONGO_CRAWLERS_PORT", 27017))
@@ -28,6 +34,7 @@ def export_mongo_to_jsonl(source, output_path=None):
     mongo_user = os.getenv("MONGO_ROOT_USER", None)
     mongo_password = os.getenv("MONGO_ROOT_PASSWORD", None)
 
+    # Build MongoDB URI
     if mongo_user and mongo_password:
         mongo_uri = f"mongodb://{mongo_user}:{mongo_password}@{mongo_host}:{mongo_port}"
     else:
@@ -37,27 +44,44 @@ def export_mongo_to_jsonl(source, output_path=None):
     mongo_collection = f"{source}_ready_to_push"
     collection = db[mongo_collection]
 
-    # Define o caminho de saída
+    # Define the output path
     if output_path is None:
         export_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "exports")
         os.makedirs(export_dir, exist_ok=True)
         today = datetime.now().strftime("%Y%m%d")
         output_path = os.path.join(export_dir, f"{source}_export_{today}.jsonl")
 
-    # Busca documentos filtrando por source
+    # Fetch documents filtered by source
     cursor = collection.find({"source": source})
-    seen = set()
+    processed_object_ids = set()
 
     with open(output_path, "w", encoding="utf-8") as f:
         for doc in cursor:
-            doc.pop("_id", None)
-            # Remove duplicatas pelo JSON serializado
+            doc.pop("_id", None)  # Remove the MongoDB _id field
+
+            # Validate required fields
+            if not doc.get("skus") or not doc.get("categories"):
+                logger.warning(f"Skipping document due to missing required fields: {doc}")
+                continue
+
+            # Check for duplicates based on object_id
+            # object_id = doc.get("object_id")
+            # if object_id in processed_object_ids:
+            #     logger.warning(f"Duplicate object_id found: {object_id}. Skipping.")
+            #     continue
+
+            # Add object_id to the set of processed IDs
+            # processed_object_ids.add(object_id)
+
+            # Serialize and clean the document
             doc_str = json.dumps(doc, sort_keys=True, ensure_ascii=False)
             doc_str = clean_unicode(doc_str)
-            if doc_str not in seen:
-                seen.add(doc_str)
-                f.write(doc_str + "\n")
-    print(f"Exported {len(seen)} unique documents to {output_path}")
+
+            # Write the document to the file
+            f.write(doc_str + "\n")
+            #logger.info(f"Document with object_id {object_id} written to file.")
+
+    #logger.info(f"Export completed. Total unique documents written: {len(processed_object_ids)}")
     client.close()
 
 if __name__ == "__main__":

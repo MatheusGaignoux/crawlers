@@ -48,6 +48,15 @@ export_task = PythonOperator(
     python_callable=export_mongo
 )
 
+def run_cartier_offsets(category: str):
+    command = [
+        PYTHON_EXECUTABLE,
+        "/src/pipelines/cartier_offsets.py",
+        "--market", "ARE",
+        "--category", category
+    ]
+    subprocess.run(command, check=True)
+
 # DAG default args
 default_args = {
     "owner": "airflow",
@@ -71,12 +80,22 @@ with DAG(
     categories = ["JEWELLERY", "HIGH_JEWELLERY"]
     catalog_tasks = []
     for category in categories:
-        task = PythonOperator(
+        generate_offsets_task = PythonOperator(
+            task_id=f"generate_offsets_{category.lower()}",
+            python_callable=run_cartier_offsets,
+            op_kwargs={
+               "category": category,
+            },
+        )
+
+        catalog_task = PythonOperator(
             task_id=f"run_catalog_crawler_{category.lower()}",
             python_callable=run_catalog_crawler,
             op_kwargs={"market": "ARE", "category": category},
         )
-        catalog_tasks.append(task)
+
+        generate_offsets_task >> catalog_task
+        catalog_tasks.append(catalog_task)
 
     # Dummy task to connect catalog and product steps
     dummy_task = DummyOperator(task_id="catalog_to_product_transition")

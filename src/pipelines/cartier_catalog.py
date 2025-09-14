@@ -11,10 +11,16 @@ from src.config import SCRIPT_DIR, PROJECT_ROOT, CONFIG_PATH
 from src.extractor import fetch_raw_page
 from src.loader import insert_into_extract_list
 from src.transforms.cartier_transform import (
-    get_number_of_products,
+    get_non_extracted_offsets,
+    update_offset_as_extracted,
     get_raw_catalog,
     transform_raw_catalog,
 )
+
+def offset_url(base_url, page_number):
+    """Fetch the content of a specific page number from the base URL."""
+    url = f"{base_url}?page={page_number}"
+    return url
 
 def catalog_crawler(market_source, category):
     """Crawl the Cartier catalog for a specific market and category."""
@@ -24,9 +30,12 @@ def catalog_crawler(market_source, category):
     logger = get_logger(market, brand)
     logger.info(f"Starting catalog crawling for category: {category} at {base_url}")
     start_time = time.time()
-    n = get_number_of_products(base_url, market)
-    for i in range(1, n + 2):
-        url = f"{base_url}?page={i}"
+    source = brand
+    offsets = get_non_extracted_offsets(source, category)
+    # Log the number of offsets to process
+    logger.info(f"Number of offsets to process for category '{category}': {len(offsets)}")
+    for i in offsets:
+        url = base_url if source == "JPN" else f"{base_url}?page={i}"
         logger.info(f"Fetching page {i} for category {category}.")
         # Fetch the raw page with the specified number of iterations
         soup = fetch_raw_page(url=url)
@@ -35,9 +44,9 @@ def catalog_crawler(market_source, category):
         if prepared_products:
             insert_into_extract_list(prepared_products, market_source)
             logger.info(f"Loaded {len(products)} products for category {category} on page {i}.")
+            update_offset_as_extracted(source, category, i)
     elapsed = round(time.time() - start_time, 2)
     logger.info(f"Catalog crawling completed for category {category}. Total time: {elapsed} seconds.")
-
 
 if __name__ == "__main__":
     argparser = argparse.ArgumentParser(description="Cartier Catalog Crawler")

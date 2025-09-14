@@ -27,6 +27,71 @@
                     "JEWELLERY": {"url": "https://www.cartier.com/en-ae/jewellery/collections"},
                     "HIGH_JEWELLERY": {"url": "https://www.cartier.com/en-ae/high-jewellery/all-creations"}
                 }
+            },
+            "JPN": {
+                "market": "JPN",
+                "currency": "JPY",
+                "source": "Cartier_JPN",
+                "categories": {
+                    "JEWELRY": {"url": "https://www.cartier.jp/ja-jp/%E3%82%B8%E3%83%A5%E3%82%A8%E3%83%AA%E3%83%BC"},
+                    "HIGH_JEWELRY": {"url": "https://www.cartier.jp/ja/%E5%95%86%E5%93%81%E3%82%AB%E3%83%86%E3%82%B4%E3%83%AA%E3%83%BC/%E3%83%80%E3%82%A4%E3%83%A4%E3%83%A2%E3%83%B3%E3%83%89/%E5%A9%9A%E7%B4%84%E6%8C%87%E8%BC%AA.viewall.html"}
+                }
+            }
+        },
+        "tiffany": {
+            "FRA": {
+                "market": "FRA",
+                "currency": "EUR",
+                "source": "Tiffany_FRA",
+                "categories": {
+                    "JEWELRY": {"url": "https://www.tiffany.fr/jewelry"},
+                    "ENGAGEMENT_RINGS": {"url": "https://www.tiffany.fr/engagement/engagement-rings"},
+                    "WEDDING_BANDS_SETS": {"url": "https://www.tiffany.fr/engagement/wedding-band-sets"},
+                    "COUPLES_RINGS": {"url": "https://www.tiffany.fr/engagement/couples-rings"}
+                }
+            },
+            "USA": {
+                "market": "USA",
+                "currency": "USD",
+                "source": "Tiffany_USA",
+                "categories": {
+                    "JEWELRY": {"url": "https://www.tiffany.com/jewelry"},
+                    "ENGAGEMENT_RINGS": {"url": "https://www.tiffany.com/engagement/engagement-rings"},
+                    "WEDDING_BANDS_SETS": {"url": "https://www.tiffany.com/engagement/wedding-band-sets"},
+                    "COUPLES_RINGS": {"url": "https://www.tiffany.com/engagement/couples-rings"}
+                }
+            },
+            "ARE": {
+                "market": "ARE",
+                "currency": "AED",
+                "source": "Tiffany_ARE",
+                "categories": {
+                    "JEWELRY": {"url": "https://www.tiffany.ae/en-ae/jewellery.html"},
+                    "ENGAGEMENT_RINGS": {"url": "https://www.tiffany.ae/en-ae/love-engagement/engagement/engagement-rings.html"},
+                    "WEDDING_BANDS_SETS": {"url": "https://www.tiffany.ae/en-ae/love-engagement/wedding/wedding-band-sets.html"}
+                }
+            },
+            "KOR": {
+                "market": "KOR",
+                "currency": "KRW",
+                "source": "Tiffany_KOR",
+                "categories": {
+                    "JEWELRY": {"url": "https://www.tiffany.kr/jewelry"},
+                    "ENGAGEMENT_RINGS": {"url": "https://www.tiffany.kr/engagement/engagement-rings"},
+                    "WEDDING_BANDS_SETS": {"url": "https://www.tiffany.kr/engagement/wedding-band-sets"},
+                    "COUPLES_RINGS": {"url": "https://www.tiffany.kr/engagement/couples-rings"}
+                }
+            },
+            "CHN": {
+                "market": "CHN",
+                "currency": "CNY",
+                "source": "Tiffany_CHN",
+                "categories": {
+                    "JEWELRY": {"url": "https://tcojd.tiffany.cn/rest/cn/V2/catalog/products?pageSize=12&catId=2065"},
+                    "ENGAGEMENT_RINGS": {"url": "https://tcojd.tiffany.cn/rest/cn/V2/catalog/products?pageSize=12&catId=2093"},
+                    "WEDDING_BANDS_SETS": {"url": "https://tcojd.tiffany.cn/rest/cn/V2/catalog/products?pageSize=12&catId=2098"},
+                    "COUPLES_RINGS": {"url": "https://tcojd.tiffany.cn/rest/cn/V2/catalog/products?pageSize=12&catId=2099"}
+                }
             }
         }
     }

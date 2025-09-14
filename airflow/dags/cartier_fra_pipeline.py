@@ -35,6 +35,29 @@ def run_products_crawler(index: int = 0):
         logger.error(f"[{index}] Error while running cartier_products.py: {e}")
         raise
 
+# Export MongoDB step
+def export_mongo():
+    command = [
+        PYTHON_EXECUTABLE,
+        "/src/export_mongo_to_jsonl.py",
+        "--source", "Cartier_FRA"
+    ]
+    subprocess.run(command, check=True)
+
+export_task = PythonOperator(
+    task_id="export_mongo_to_jsonl",
+    python_callable=export_mongo
+)
+
+def run_cartier_offsets(category: str):
+    command = [
+        PYTHON_EXECUTABLE,
+        "/src/pipelines/cartier_offsets.py",
+        "--market", "FRA",
+        "--category", category
+    ]
+    subprocess.run(command, check=True)
+
 # DAG default args
 default_args = {
     "owner": "airflow",
@@ -58,17 +81,30 @@ with DAG(
     categories = ["JOAILLERIE", "HAUTE_JOAILLERIE"]
     catalog_tasks = []
     for category in categories:
-        task = PythonOperator(
+        generate_offsets_task = PythonOperator(
+            task_id=f"generate_offsets_{category.lower()}",
+            python_callable=run_cartier_offsets,
+            op_kwargs={
+               "category": category,
+            },
+        )
+
+        catalog_task = PythonOperator(
             task_id=f"run_catalog_crawler_{category.lower()}",
             python_callable=run_catalog_crawler,
             op_kwargs={"market": "FRA", "category": category},
         )
-        catalog_tasks.append(task)
+
+        generate_offsets_task >> catalog_task
+        catalog_tasks.append(catalog_task)
 
     # Task dummy para conectar as duas partes
     dummy_task = DummyOperator(task_id="catalog_to_product_transition")
 
-    # Parallel products-crawler tasks (30)
+    # Dummy task to synchronize before export
+    pre_export_dummy = DummyOperator(task_id="pre_export_dummy")
+
+    # Parallel products-crawler tasks (15)
     products_tasks = []
     for i in range(15):
         task = PythonOperator(
@@ -78,10 +114,17 @@ with DAG(
         )
         products_tasks.append(task)
 
-    # Conectando as tarefas:
-    # 1. Todas as tarefas do catalog-crawler -> dummy_task
+    # Task connections:
+    # 1. All catalog-crawler tasks -> dummy_task
     for catalog_task in catalog_tasks:
         catalog_task >> dummy_task
     
-    # 2. Dummy Task -> todas as tarefas do products-crawler
+    # 2. Dummy Task -> all products-crawler tasks
     dummy_task >> products_tasks
+
+    # 3. All products_tasks -> pre_export_dummy
+    for pt in products_tasks:
+        pt >> pre_export_dummy
+
+    # 4. pre_export_dummy -> export_task
+    pre_export_dummy >> export_task

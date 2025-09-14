@@ -7,7 +7,7 @@ paris_time = datetime.now(ZoneInfo("Europe/Paris"))
 import_id_time = int(paris_time.timestamp() * 1000)
 
 # Define paths
-crawl_output_save_path = f"{BASE_DIR}/exports/products.ndjson"
+crawl_output_save_path = f"{BASE_DIR}/exports/Hermes_FRA_20250903.ndjson"
 token_file_path = f"{BASE_DIR}/config/token"
 import_id = f"{import_id_time}_hermes"  # Substitua ou defina dinamicamente se necessário
 
@@ -24,7 +24,7 @@ headers = {
 # Open the NDJSON file and send the POST request
 with open(crawl_output_save_path, "rb") as file:
     files = {
-        "productsFile": ("products.ndjson", file, "application/json")
+        "productsFile": ("Hermes_FRA_20250903.ndjson", file, "application/json")
     }
     response = requests.post(url, headers=headers, files=files)
 
