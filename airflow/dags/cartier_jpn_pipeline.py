@@ -27,7 +27,7 @@ def run_catalog_crawler(market: str, category: str):
 # Function to run products crawler
 def run_products_crawler(index: int = 0):
     try:
-        command = [PYTHON_EXECUTABLE, PRODUCTS_SCRIPT, "--market", "JPN"]
+        command = [PYTHON_EXECUTABLE, PRODUCTS_SCRIPT, "--market", "JPN", "--method", "requests_html"]
         subprocess.run(command, check=True)
         logger.info(f"[{index}] cartier_products.py executed successfully.")
     except subprocess.CalledProcessError as e:

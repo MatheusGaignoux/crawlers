@@ -22,7 +22,7 @@ def offset_url(base_url, page_number):
     url = f"{base_url}?page={page_number}"
     return url
 
-def catalog_crawler(market_source, category):
+def catalog_crawler(market_source, category, method="selenium"):
     """Crawl the Cartier catalog for a specific market and category."""
     base_url = market_source["categories"][category]["url"]
     market = market_source.get("market", "unknown")
@@ -35,10 +35,10 @@ def catalog_crawler(market_source, category):
     # Log the number of offsets to process
     logger.info(f"Number of offsets to process for category '{category}': {len(offsets)}")
     for i in offsets:
-        url = base_url if source == "JPN" else f"{base_url}?page={i}"
+        url = base_url if source in ("JPN", "CHN") else f"{base_url}?page={i}"
         logger.info(f"Fetching page {i} for category {category}.")
         # Fetch the raw page with the specified number of iterations
-        soup = fetch_raw_page(url=url)
+        soup = fetch_raw_page(url=url, method=method)
         products = get_raw_catalog(soup, market)
         prepared_products = transform_raw_catalog(products, market_source, logger, market)
         if prepared_products:
@@ -62,13 +62,20 @@ if __name__ == "__main__":
         required=True,
         help="Category key for the catalog (e.g., 'joaillerie')",
     )
+    argparser.add_argument(
+        "--method",
+        type=str,
+        default="selenium",
+        choices=["selenium", "requests", "zenrows", "requests_html", "selenium_actions"],
+        help="Method to fetch pages: 'selenium' or 'requests' (default: 'selenium')",
+    )
     args = argparser.parse_args()
 
     with open(CONFIG_PATH, "r") as f:
         market_source = json.load(f)["sources"]["cartier"][args.market]
 
     #try:
-    catalog_crawler(market_source, category=args.category)
+    catalog_crawler(market_source, category=args.category, method=args.method)
     #except Exception as e:
     #    print(f"Error in catalog crawling: {e}")
     #    sys.exit(1)

@@ -33,8 +33,41 @@
                 "currency": "JPY",
                 "source": "Cartier_JPN",
                 "categories": {
-                    "JEWELRY": {"url": "https://www.cartier.jp/ja-jp/%E3%82%B8%E3%83%A5%E3%82%A8%E3%83%AA%E3%83%BC"},
-                    "HIGH_JEWELRY": {"url": "https://www.cartier.jp/ja/%E5%95%86%E5%93%81%E3%82%AB%E3%83%86%E3%82%B4%E3%83%AA%E3%83%BC/%E3%83%80%E3%82%A4%E3%83%A4%E3%83%A2%E3%83%B3%E3%83%89/%E5%A9%9A%E7%B4%84%E6%8C%87%E8%BC%AA.viewall.html"}
+                    "JEWELRY": {"url": "https://www.cartier.jp/ja/%E5%95%86%E5%93%81%E3%82%AB%E3%83%86%E3%82%B4%E3%83%AA%E3%83%BC/%E3%83%80%E3%82%A4%E3%83%A4%E3%83%A2%E3%83%B3%E3%83%89/%E5%A9%9A%E7%B4%84%E6%8C%87%E8%BC%AA.viewall.html"},
+                    "HIGH_JEWELRY": {"url": "https://www.cartier.jp/ja/%E5%95%86%E5%93%81%E3%82%AB%E3%83%86%E3%82%B4%E3%83%AA%E3%83%BC/%E3%82%B8%E3%83%A5%E3%82%A8%E3%83%AA%E3%83%BC/%E3%82%B3%E3%83%AC%E3%82%AF%E3%82%B7%E3%83%A7%E3%83%B3.viewall.html"}
+                }
+            },
+            "CHN": {
+                "market": "CHN",
+                "currency": "CNY",
+                "source": "Cartier_CHN",
+                "categories": {
+                    "JEWELLERY_LOVE": {"url": "https://www.cartier.cn/jewellery/collection/love"},
+                    "JEWELLERY_JUSTUNCLOU": {"url": "https://www.cartier.cn/jewellery/collection/juste-un-clou"},
+                    "JEWELLERY_TRINITY" : {"url": "https://www.cartier.cn/jewellery/collection/trinity"},
+                    "JEWELLERY_CDECARTIER": {"url": "https://www.cartier.cn/jewellery/collection/c-de-cartier"},
+                    "JEWELLERY_PANTHER": {"url": "https://www.cartier.cn/jewellery/collection/panthere-de-cartier"},
+                    "JEWELLERY_CLASH": {"url": "https://www.cartier.cn/jewellery/collection/clash-de-cartier"},
+                    "JEWELLERY_GRAINDECAFE": {"url": "https://www.cartier.cn/jewellery/collection/grain-de-cafe"},
+                    "JEWELLERY_LINKSANDCHAINS": {"url": "https://www.cartier.cn/jewellery/collection/links-and-chains"},
+                    "JEWELLERY_LESBERLINGOTS": {"url": "https://www.cartier.cn/jewellery/collection/les-berlingots-de-cartier"},
+                    "JEWELLERY_AMULETTE": {"url": "https://www.cartier.cn/jewellery/collection/amulette-de-cartier"},
+                    "JEWELLERY_DIAMONDCOLLECTION": {"url": "https://www.cartier.cn/jewellery/collection/diamond-collections"},
+                    "JEWELLERY_ECROU": {"url": "https://www.cartier.cn/jewellery/collection/ecrou-de-cartier"},
+                    "JEWELLERY_FORWOMEN": {"url": "https://www.cartier.cn/jewellery/collection/for-women"},
+                    "JEWELLERY_FORMEN": {"url": "https://www.cartier.cn/jewellery/collection/for-men"},
+                    "JEWELLERY_CACTUS": {"url": "https://www.cartier.cn/jewellery/collection/cactus-de-cartier"},
+                    "JEWELLERY_AGRAFE": {"url": "https://www.cartier.cn/jewellery/collection/Agrafe"},
+                    "JEWELLERY_FAUNAFLORA": {"url": "https://www.cartier.cn/jewellery/collection/fauna-and-flora"}
+                }
+            },
+            "KOR": {
+                "market": "KOR",
+                "currency": "KRW",
+                "source": "Cartier_KOR",
+                "categories": {
+                    "JEWELRY": {"url": "https://www.cartier.com/ko-kr/%EC%A3%BC%EC%96%BC%EB%A6%AC/%EC%BB%AC%EB%A0%89%EC%85%98/"},
+                    "HIGH_JEWELRY": {"url": "https://www.cartier.com/ko-kr/%ED%95%98%EC%9D%B4-%EC%A3%BC%EC%96%BC%EB%A6%AC/%EB%AA%A8%EB%93%A0-%EC%A0%9C%ED%92%88/"}
                 }
             }
         },

@@ -9,7 +9,7 @@ from src.transforms.cartier_transform import prepare_cartier_product_info, extra
 from src.config import get_logger
 from src.extractor import fetch_raw_page
 
-def product_crawler(market):
+def product_crawler(market, method="selenium"):
     logger = get_logger(market, "cartier")
     logger.info(f"Starting product crawler for market: {market}")
     pendding_products = get_non_extracted(f"Cartier_{market}")
@@ -33,7 +33,7 @@ def product_crawler(market):
         logger.info(f"Processing product: {sku}")
 
         try:
-            product_soup = fetch_raw_page(url)
+            product_soup = fetch_raw_page(url, method=method)
             product = context_data | extract_cartier_product_content(product_soup, market)
             document = prepare_cartier_product_info(product)
             insert_document(source, document, logger)
@@ -54,12 +54,14 @@ def product_crawler(market):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run Cartier products crawler for a given market.")
     parser.add_argument("--market", required=True, help="Market key (e.g., 'FRA')")
+    parser.add_argument("--method", help="Method to fetch pages: 'selenium' or 'requests' (default: 'selenium')", default="selenium")
     args = parser.parse_args()
     try:
-        failure_count = product_crawler(args.market)
+        failure_count = product_crawler(args.market, args.method)
         if failure_count > 0:
             raise Exception(f"Product pipeline completed with {failure_count} failures.")
     except KeyboardInterrupt:
+        logger = get_logger(args.market, "cartier")
         logger.warning("Pipeline interrupted by user (KeyboardInterrupt).")
         sys.exit(1)
     except Exception as e:

@@ -2,6 +2,7 @@ import os
 import sys
 import json
 import random
+import re
 
 sys.path.append("..")
 
@@ -15,13 +16,13 @@ from src.config import BASE_DIR
 def num_prod_en_catalog(soup):
     """Get the number of products in the USA/ARE catalog."""
     return int(
-        soup
-        .find("div", class_="search-results__toolbar-count col-6 col-md-6 font-family--serif")
-        .find("span")
-        .get_text(strip=True)
-        .split(" ")[0]
-        .replace(",", "")
-    )
+        "".join(filter(str.isdigit,soup
+            .find("div", class_="search-results__toolbar-count col-6 col-md-6 font-family--serif")
+            .find("span")
+            .get_text(strip=True)
+            .split(" ")[0]
+            .replace(",", "")
+    )))
 
 def num_prod_fra_catalog(soup):
     """Get the number of products in the FRA catalog."""
@@ -31,16 +32,21 @@ def num_prod_jp_catalog(soup):
     # return int(soup.find("span", class_="heading-count").get_text(strip=True))
     return 1
 
-def get_number_of_products(url, market):
+def num_prod_cn_catalog(soup):
+    return 1
+
+def get_number_of_products(url, market, method="selenium"):
     """Get the number of cartier products from the soup object."""
     # Extract the number of items from the totalResultsCount span
     # and calculate the number of iterations needed
-    soup = fetch_raw_page(url)
+    soup = fetch_raw_page(url, method=method)
     choices = {
         "USA": num_prod_en_catalog,
         "ARE": num_prod_en_catalog,
         "FRA": num_prod_fra_catalog,
-        "JPN": num_prod_jp_catalog
+        "JPN": num_prod_jp_catalog,
+        "CHN": num_prod_cn_catalog,
+        "KOR": num_prod_en_catalog
     }
     n_items = choices.get(market, lambda x: 0)(soup)
     return n_items
@@ -134,12 +140,20 @@ def get_raw_catalog_jp(soup):
     items_pkg = (items, [])
     return items_pkg
 
+def get_raw_catalog_cn(soup):
+    grid_1 = soup.find_all("div", class_="columns_three worksflex2 works_md works_mds")
+    grid_2 = soup.find_all("div", class_="columns_three worksflex2 works_mds")
+    grid = grid_1 + grid_2
+    return grid
+
 def get_raw_catalog(soup, market):
     choices = {
         "USA": get_raw_catalog_en,
         "ARE": get_raw_catalog_en,
         "FRA": get_raw_catalog_fra,
-        "JPN": get_raw_catalog_jp
+        "JPN": get_raw_catalog_jp,
+        "CHN": get_raw_catalog_cn,
+        "KOR": get_raw_catalog_en
     }
     return choices.get(market, lambda x: [])(soup)
 
@@ -242,8 +256,9 @@ def transform_raw_catalog_jp(products_metadata, market_source, logger=None):
         name = product_dict["data-ga-product-name"] or extras["name"]
         sku = product_dict["data-ga-product-ref"] or extras["productRef"] or extras["id"]
         price = float(extras["price"])
-        cateogories = extras["productCollection"].strip(), extras["productVertical"], extras["category"]
-        extras["categories"] = [c for c in cateogories if c]
+        categories = [extras["productCollection"].strip().lower(), extras["productVertical"].lower(), extras["category"].lower()]
+        extras["collection"] = extras.get("productCollection", "").strip()
+        extras["categories"] = [c for c in categories if c]
         extracted = False
         product_list.append({
             "sku": sku,
@@ -260,12 +275,44 @@ def transform_raw_catalog_jp(products_metadata, market_source, logger=None):
 
     return product_list
 
+def transform_raw_catalog_cn(products_metadata, market_source, logger=None):
+    product_list = []
+    for product_slot in products_metadata:
+        product_dict = product_slot.find("div", class_="swiper-slide swiper-slide-active").find("a").attrs
+        name = product_dict["title"].replace("\n", "")
+        url = "https://www.cartier.cn" + f"{product_dict["href"]}"
+        sku = product_dict["href"].replace("/creation/", "")
+        preview_url = product_slot.find("img").attrs["src"]
+        price = re.sub(r"￥|,", "",product_slot.find("div", class_="works_price line-h24 fl fl_cen size_16").get_text(strip=True)).strip()
+        if price == "询价":
+            price = 0.0
+        extras = {}
+        extracted = False
+        logger.info(f"Processed product: {name} ({sku})")
+
+        product_list.append({
+            "name": name, 
+            "sku": sku, 
+            "url": url, 
+            "previewUrl": preview_url, 
+            "price": price, 
+            "market": market_source.get("market"),
+            "currency": market_source.get("currency"),
+            "source": market_source.get("source"),
+            "extracted": extracted,
+            "extras": extras
+        })
+
+    return product_list
+
 def transform_raw_catalog(products_metadata, market_source, logger=None, market=None):
     choices = {
         "USA": transform_raw_catalog_en,
         "ARE": transform_raw_catalog_en,
         "FRA": transform_raw_catalog_fra,
-        "JPN": transform_raw_catalog_jp
+        "JPN": transform_raw_catalog_jp,
+        "CHN": transform_raw_catalog_cn,
+        "KOR": transform_raw_catalog_en
     }
     return choices.get(market, lambda x, y, z: [])(products_metadata, market_source, logger)
 
@@ -292,49 +339,101 @@ def extract_cartier_product_content_fra(product_soup):
     }
 
 def extract_cartier_product_content_en(product_soup):
+    # SKUs
     skus = []
     select_tag = product_soup.find("select")
     if select_tag:
         sku_tags = select_tag.find_all("option")
         if sku_tags:
             for tag in sku_tags[1:]:
-                skus.append(parse_qs(tag.attrs["value"])["pid"][0])
+                skus.append(parse_qs(tag.attrs["value"])["pid"][0].lower())
 
+    # Description
     description = ""
     try:
         description = product_soup.find("span", class_="pdp-main__description-full").find("span").text.strip()
     except Exception:
         pass
 
-    categories = []
-    categories_tag = product_soup.find_all("a", class_="breadcrumbs__anchor link--secondary") 
-    if categories_tag:
-        for cat in categories_tag[1:]:
-            categories.append(cat.attrs["title"]) 
-
+    # Material and Categories
+    scripts = product_soup.find_all('script', type='application/ld+json')
+    material = json.loads(scripts[0].get_text(strip=True)).get("description") if scripts else ""
+    categories = [x.get("name") for x in json.loads(scripts[1].get_text(strip=True)).get("itemListElement", [{}])] if scripts and len(scripts) > 1 else []
+    # categories_tag = product_soup.find_all("a", class_="breadcrumbs__anchor link--secondary") 
+    # if categories_tag:
+    #     for cat in categories_tag[1:]:
+    #         categories.append(cat.attrs["title"]) 
+    
+    # Preview URL
     preview_url = None
     img_tag = product_soup.find("img", class_="product-gallery__img component-overlay component-overlay--center object-fit--contain full-stretch-image")
     if img_tag and img_tag.has_attr("src"):
         preview_url = img_tag.attrs.get("src")
+    
     return {
         "skus": skus, 
         "description": description,
         "categories": categories,
+        "material": material,
         "product_page_preview_url": preview_url 
     }
 
 def extract_cartier_product_content_jp(product_soup):
-    paragraphs = product_soup.find("div", class_="tabbed-content__content-column-wrapper").find_all("p", class_="paragraph")
-    description = " ".join(p.get_text(strip=True) for p in paragraphs)
-    try:
-        skus_slot = product_soup.find("span", class_="btn-select-wrapper").find_all("option")[1:]
-        skus = [opt.attrs["data-refid"] for opt in skus_slot]
-    except:
-        skus = []
+    paragraphs_tag = product_soup.find("div", class_="tabbed-content__content-column-wrapper")
+    description = ""
+    if paragraphs_tag:
+        paragraphs = paragraphs_tag.find_all("p", class_="paragraph")
+        description = " ".join(p.get_text(strip=True) for p in paragraphs)
+    skus = []
+    skus_slot = product_soup.find("span", class_="btn-select-wrapper")
+    if skus_slot:
+        options = skus_slot.find_all("option")[1:]
+        skus = [opt.attrs["data-refid"].lower() for opt in options]
+
+    material_tag = product_soup.find("div", class_="c-pdp__cta-section--product-tags js-pdp__cta-section--product-tags")
+    material = material_tag.get_text(strip=True).replace("\n", " ") if material_tag else ""
 
     return {
         "skus": skus,
-        "description": description
+        "description": description,
+        "material": material
+    }
+
+def extract_cartier_product_content_cn(product_soup):
+    # Skus
+    sku = product_soup.find("span", class_="bianhao").get_text(strip=True)
+    skus = []
+    sizes_box = product_soup.find("div", class_="pd_t_26 size_16 color6e line_he12 re pdp_size_box")
+    if sizes_box:
+        sizes = sizes_box.find_all("div", class_="swiper-slide this")
+        skus = [size.attrs["sizes_txt"].lower() for size in sizes]
+
+    skus = [sku.lower()] + [s for s in skus if s != sku]
+
+    # Description
+    description = product_soup.find("p", {"id": "introducetxt"}).get_text(strip=True).replace("\n", " ")
+
+    # Material
+    material = product_soup.find("div", class_="size_16 color6e line_he16 pd_t_23 works_color").get_text(strip=True)
+
+    # Preview URL
+    preview_url = None
+    img_box = product_soup.find("div", class_="pdp_kv_img")
+    if img_box:
+        preview_url = img_box.find("img").attrs["src"]
+
+    # Categories
+    categories = []
+    path_categories = product_soup.find("div", class_="car_pdp_site_txt")
+    if path_categories:
+        categories = path_categories.get_text(strip=True).replace("首页/", "").split("/")
+
+    return {
+        "skus": skus,
+        "description": description,
+        "material": material,
+        "product_page_preview_url": preview_url,
+        "categories": categories
     }
 
 def extract_cartier_product_content(product_soup, market):
@@ -342,26 +441,29 @@ def extract_cartier_product_content(product_soup, market):
         "USA": extract_cartier_product_content_en,
         "ARE": extract_cartier_product_content_en,
         "FRA": extract_cartier_product_content_fra,
-        "JPN": extract_cartier_product_content_jp
+        "JPN": extract_cartier_product_content_jp,
+        "CHN": extract_cartier_product_content_cn,
+        "KOR": extract_cartier_product_content_en
     }
     return choices.get(market, lambda x: {"skus": [], "description": ""})(product_soup)
 
 def prepare_cartier_product_info(product: Dict) -> Dict:
     extras = product.get("extras", {})
+    categories = []
     if product.get("market") == "FRA":
         categories = [cat for cat in [extras.get("product_eng_micro"), extras.get("product_eng_category"), extras.get("product_eng_collection")] if cat is not None]
-    elif product.get("market") in ("USA", "ARE"):
-        categories = product.get("categories", [])
     elif product.get("market") == "JPN":
         categories = extras.get("categories", [])
-    product["categories"] = categories
+    product["categories"] = list(set([cat.lower() for cat in categories + product.get("categories", []) + [extras.get("collection", "").lower()] if cat]))
     product["color"] = extras.get("product_eng_color", "") or ""
-    product["material"] = extras.get("product_eng_jewelmaterial", "") or ""
+    product["material"] = extras.get("product_eng_jewelmaterial") or product.get("material") or ""
+    product["collection"] = extras.get("collection") or product.get("collection", "") or ""
 
     product_details_keys = [
         "description",
         "color",
         "material",
+        "collection"
     ]
 
     product_details = [
@@ -370,7 +472,7 @@ def prepare_cartier_product_info(product: Dict) -> Dict:
     ]
 
     # Guarantee product["sku"] is the first element in skus
-    skus = [product["sku"]] + [s for s in product["skus"] if s != product["sku"]]
+    skus = [product["sku"].lower()] + [s for s in product["skus"] if s != product["sku"].lower()]
     return {
         "_id": product["id"],
         "objectID": product["source"] + "_" + product["sku"],

@@ -11,14 +11,14 @@ from src.transforms.cartier_transform import (
 )
 from src.config import CONFIG_PATH
 
-def offsets(market, category):
+def offsets(market, category, method="selenium"):
     base_url = market_source["categories"][category]["url"]
     market = market_source.get("market", "unknown")
     brand = market_source.get("source", "cartier")
     source = brand
     
     # Passo 1: Obter o número total de produtos
-    total_products = get_number_of_products(base_url, market)
+    total_products = get_number_of_products(base_url, market, method)
     print(f"Total products for category '{category}': {total_products}")
 
     # Passo 2: Calcular o número de páginas necessárias
@@ -43,9 +43,16 @@ if __name__ == "__main__":
         required=True,
         help="Category key for the catalog (e.g., 'joaillerie')",
     )
+    argparser.add_argument(
+        "--method",
+        type=str,
+        default="selenium",
+        choices=["selenium", "requests", "zenrows", "requests_html", "selenium_actions"],
+        help="Method to fetch pages: 'selenium' or 'requests' (default: 'selenium')",
+    )
     args = argparser.parse_args()
 
     with open(CONFIG_PATH, "r") as f:
         market_source = json.load(f)["sources"]["cartier"][args.market]
 
-    offsets(market=args.market, category=args.category)
+    offsets(market=args.market, category=args.category, method=args.method)
